@@ -103,27 +103,34 @@ const getAllServicesService = async (queryParams = {}) => {
     }
   }
 
-  const skip = (Number(page) - 1) * Number(limit);
+  const isUnlimited = limit === 0 || limit === "0" || limit === "all";
+  const pageNum = Math.max(1, Number(page) || 1);
+  const limitNum = isUnlimited ? 0 : Math.max(1, Number(limit) || 10);
+  const skip = isUnlimited ? 0 : (pageNum - 1) * limitNum;
 
-  const services = await Service.find(filter)
+  let query = Service.find(filter)
     .populate("category", "name slug")
     .populate("subcategory", "name slug")
     .populate("brand", "name slug logo")
     .populate("vendor", "name email")
-    .sort(sort)
-    .skip(skip)
-    .limit(Number(limit));
+    .sort(sort);
 
+  if (!isUnlimited) {
+    query = query.skip(skip).limit(limitNum);
+  }
+
+  const services = await query;
   const total = await Service.countDocuments(filter);
+  const totalPages = isUnlimited ? 1 : Math.ceil(total / limitNum);
 
   return {
     services,
     pagination: {
-      currentPage: Number(page),
-      totalPages: Math.ceil(total / Number(limit)),
+      currentPage: pageNum,
+      totalPages: totalPages || 1,
       totalServices: total,
-      hasNextPage: Number(page) < Math.ceil(total / Number(limit)),
-      hasPrevPage: Number(page) > 1,
+      hasNextPage: isUnlimited ? false : pageNum < totalPages,
+      hasPrevPage: isUnlimited ? false : pageNum > 1,
     },
   };
 };
