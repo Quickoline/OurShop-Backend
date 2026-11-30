@@ -120,7 +120,7 @@ const sendMulticast = async (app, tokens, notification, data) => {
     android: {
       priority: "high",
       notification: {
-        channelId: "admin_orders_loud_channel_v3",
+        channelId: "admin_orders_loud_channel_v4",
         title: notification.title,
         body: notification.body,
         sound: "order_alert",
