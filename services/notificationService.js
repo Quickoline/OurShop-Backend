@@ -115,18 +115,16 @@ const sendMulticast = async (app, tokens, notification, data) => {
       ...data,
       title: String(notification.title || ""),
       body: String(notification.body || ""),
-      click_action: "FLUTTER_NOTIFICATION_CLICK",
     },
     android: {
       priority: "high",
       notification: {
-        channelId: "admin_orders_loud_channel_v4",
+        channelId: "admin_orders_loud_channel_v5",
         title: notification.title,
         body: notification.body,
         sound: "order_alert",
         priority: "max",
         visibility: "public",
-        clickAction: "FLUTTER_NOTIFICATION_CLICK",
       },
     },
     apns: {
