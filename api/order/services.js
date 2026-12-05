@@ -17,6 +17,9 @@ const resolveItemRefId = (item, itemType) => {
   return item.product || item.productId;
 };
 
+const FREE_DELIVERY_THRESHOLD = 500;
+const FLAT_DELIVERY_CHARGE = 50;
+
 // CREATE ORDER (invoice auto-generate)
 const create = async (body) => {
   body.invoiceNumber = `INV-${Date.now()}`;
@@ -25,6 +28,9 @@ const create = async (body) => {
   if (!orderItems.length) {
     throw new Error("Order must contain at least one item");
   }
+
+  let hasPhysicalProduct = false;
+  let productsSubtotal = 0;
 
   for (const item of orderItems) {
     const itemType = resolveItemType(item);
@@ -57,6 +63,14 @@ const create = async (body) => {
       if (requestedQty > Number(product.quantity || 0)) {
         throw new Error(`${product.title} is out of stock`);
       }
+      hasPhysicalProduct = true;
+      const unitPrice = Number(
+        product.priceAfterDiscount > 0
+          ? product.priceAfterDiscount
+          : (product.price ?? item.price ?? 0)
+      );
+      productsSubtotal += unitPrice * requestedQty;
+
       item.itemType = "product";
       item.product = refId;
       item.service = undefined;
@@ -64,6 +78,43 @@ const create = async (body) => {
       item.vendor = product.vendor || null;
       item.deliveryCharges = Number(product.deliveryCharges || 0);
     }
+  }
+
+  const shippingPrice =
+    !hasPhysicalProduct || productsSubtotal >= FREE_DELIVERY_THRESHOLD
+      ? 0
+      : FLAT_DELIVERY_CHARGE;
+
+  if (shippingPrice === 0) {
+    for (const item of orderItems) {
+      if (item.itemType === "product") {
+        item.deliveryCharges = 0;
+      }
+    }
+  }
+
+  const clientShipping = Number(body.shippingPrice);
+  body.shippingPrice = shippingPrice;
+  if (Number.isFinite(Number(body.totalPrice)) && Number.isFinite(clientShipping)) {
+    body.totalPrice = Math.max(
+      0,
+      Number((Number(body.totalPrice) - clientShipping + shippingPrice).toFixed(2))
+    );
+  } else {
+    const itemsPrice = Number.isFinite(Number(body.itemsPrice))
+      ? Number(body.itemsPrice)
+      : Number(productsSubtotal.toFixed(2));
+    const discountPrice = Number(body.discountPrice || 0);
+    const taxPrice = Number(body.taxPrice || 0);
+    body.itemsPrice = itemsPrice;
+    body.totalPrice = Math.max(
+      0,
+      Number((itemsPrice - discountPrice + taxPrice + shippingPrice).toFixed(2))
+    );
+  }
+
+  if (body.paymentMethod === "COD" && body.isPaid === undefined) {
+    body.isPaid = false;
   }
 
   for (const item of orderItems) {
